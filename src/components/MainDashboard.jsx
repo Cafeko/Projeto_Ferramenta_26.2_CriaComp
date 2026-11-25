@@ -2591,7 +2591,7 @@ export default function MainDashboard({
     warnLocalSaveFailure,
   ])
 
-  /* -------------------------- Modo simples ------------------------------ */
+  /* -------------------------- Modo básico ------------------------------- */
   const simpleProps = {
     step: simpleStep,
     onStepChange: setSimpleStep,

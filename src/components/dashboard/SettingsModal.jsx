@@ -236,7 +236,7 @@ export default function SettingsModal({
               {[
                 {
                   id: 'simple',
-                  label: 'Modo simples',
+                  label: 'Modo básico',
                   hint: 'Um passo de cada vez.',
                 },
                 {

@@ -32,6 +32,7 @@ Artistas & Designers: Para explorar variações visuais e rascunhar movimentaç�
 | Camada | Tecnologia |
 | --- | --- |
 | Frontend | React 19 + Vite 8 + TailwindCSS 4 + Lucide React |
+| GIF | gifenc (encoder/quantizador de GIF no navegador) |
 | Backend | Python + FastAPI (Vercel Service / Function) |
 | Deploy | Vercel (frontend e API no mesmo domínio) |
 
@@ -43,8 +44,17 @@ Artistas & Designers: Para explorar variações visuais e rascunhar movimentaç�
 ├── src/
 │   ├── App.jsx           # Shell: cabeçalho, dashboard e rodapé
 │   ├── components/
-│   │   ├── MainDashboard.jsx      # Estado global + chamadas de API
-│   │   └── dashboard/             # Cards (BYOK, referência, preview, correção, exportação)
+│   │   ├── MainDashboard.jsx      # Estado global + chamadas de API + troca de modo
+│   │   ├── FrameEditModal.jsx     # Correção de um frame (comparador + candidato)
+│   │   └── dashboard/
+│   │       ├── ModeChooser.jsx    # Página inicial de escolha de modo
+│   │       ├── SimpleMode.jsx     # Modo básico (passo a passo)
+│   │       ├── EditorMode.jsx     # Modo editor (carregar imagem)
+│   │       ├── SettingsModal.jsx  # Preferências, sessão e link da API
+│   │       ├── BatchEditModal.jsx # Confirmação da correção em lote
+│   │       ├── LogsPage.jsx       # Histórico de requisições
+│   │       ├── QualityCard.jsx    # Nota de qualidade do resultado
+│   │       └── ...                # ApiConfig, Reference, Preview, Grid, Export, Usage
 │   ├── lib/api.js        # Cliente do backend e normalização de erros
 │   ├── lib/localStore.js # Persistência local (localStorage + IndexedDB)
 │   ├── utils/
@@ -113,6 +123,7 @@ npm install
 
 ```bash
 npm run dev:all
+# PowerShell com npm.ps1 bloqueado: npm.cmd run dev:all
 ```
 
 **Opção B — dois terminais:**
@@ -134,9 +145,14 @@ npm run dev
 | Health check (direto na API) | http://localhost:8000/api/health |
 | Swagger UI | http://localhost:8000/api/docs |
 
-O dashboard principal abre em `http://localhost:5173`. Em desenvolvimento, o
-Vite faz proxy de `/api` para a porta `8000`, então não há CORS nem variáveis de
-ambiente obrigatórias.
+O app abre em `http://localhost:5173` na **página inicial de escolha de modo**.
+Em desenvolvimento, o Vite faz proxy de `/api` para a porta `8000`, então não há
+CORS nem variáveis de ambiente obrigatórias.
+
+> Se o cartão **Configuração da API** mostrar erro `502` ou “o servidor do app
+> não respondeu”, a API Python não está rodando: suba o segundo serviço ou use
+> `npm run dev:all`. Sem a API, o frontend continua abrindo, mas validar a chave
+> e gerar imagens falham.
 
 ## 🔌 API de geração (BYOK)
 
@@ -340,8 +356,10 @@ para outro lugar além do backend do próprio projeto.
 
 ## 🖥️ Dashboard principal
 
-`src/components/MainDashboard.jsx` concentra o estado e as chamadas à API; a
-interface é organizada em **quatro faixas horizontais** (empilham no celular):
+`src/components/MainDashboard.jsx` concentra o estado e as chamadas à API. No
+**modo avançado**, a interface é organizada em **quatro faixas horizontais**
+(empilham no celular); os modos básico e editor reaproveitam os mesmos
+componentes em fluxos próprios:
 
 ### Faixa 1 — configuração e referências (largura toda)
 - **Configuração da API** (à esquerda): **BYOK** com provedor, chave (com botão
@@ -414,7 +432,7 @@ interface é organizada em **quatro faixas horizontais** (empilham no celular):
   `[ MANTER ATUAL ]` e `[ USAR EDITADA ]` — nada muda até você escolher. O mesmo
   vale no modo editor.
 
-### Faixa 4 — métricas e privacidade
+### Faixa 4 — métricas
 - **Métricas** (pode ser ocultada em Configurações): ocupa a largura toda, com a
   **Qualidade do resultado** à esquerda (nota `/100`, selo Ótima/Boa/Regular/Fraca
   e barras de fidelidade de pose, consistência e pixel art, com paleta dominante e
@@ -424,9 +442,9 @@ interface é organizada em **quatro faixas horizontais** (empilham no celular):
   qualidade média e imagens geradas), com atalho para os logs.
 - Ao **remover a imagem gerada**, os dados da imagem mais recente e a nota de
   qualidade são limpos — os logs continuam intactos.
-- **Privacidade:** aviso em faixa própria, abaixo das métricas, informando que
-  nada é salvo nos servidores do app — chave, configurações, textos e imagens
-  ficam apenas no navegador.
+- O aviso de privacidade e o selo **BYOK** ficam em uma faixa comum no rodapé,
+  abaixo do conteúdo de **qualquer modo**, informando que nada é salvo nos
+  servidores do app.
 
 ### ⚙️ Configurações
 
@@ -441,10 +459,11 @@ navegador em `spritetransfer:settings`):
 - **Limpar dados salvos:** apaga somente esses dados da sessão (imagens, textos,
   chaves e resultado). Pede confirmação e **não** toca nos logs de requisições,
   que só são apagados na página de logs.
-- **Modo avançado / editor / simples:** o **simples** é o fluxo guiado, o
-  **editor** edita uma imagem enviada e o **avançado** mostra todos os painéis de
-  uma vez. A página inicial também permite escolher entre os três.
-- **Mostrar métricas no final:** liga/desliga o painel de métricas do rodapé.
+- **Modo básico / avançado / editor:** o **básico** é o fluxo guiado, o
+  **avançado** mostra todos os painéis de uma vez e o **editor** edita uma
+  imagem enviada. A página inicial também permite escolher entre os três.
+- **Mostrar métricas no final:** liga/desliga o painel de métricas (no modo
+  básico ele fica abaixo do resultado; nos demais, no rodapé).
 - **API:** link para a **documentação técnica** (`/api/docs`), que antes ficava
   no cabeçalho.
 
@@ -482,16 +501,16 @@ passo e um botão de continuar que só libera quando o passo está pronto:
 A trilha no topo (1. API › 2. Entradas › 3. Resultado) mostra o progresso e
 permite voltar a um passo já liberado.
 
-No fim do passo 3, **Continuar para o modo avançado** leva textos, referências,
-resultado, grade e métricas para o avançado — só quando você escolhe esse
-botão. Trocar o modo pelas Configurações **não** transfere nada: cada modo
-continua com seus próprios dados salvos.
+No fim do passo 3, **Continuar para o modo avançado** leva o que você fez
+(textos, referências, resultado, grade e métricas) para o avançado — só quando
+você escolhe esse botão. Trocar o modo pelas Configurações **não** transfere
+nada: cada modo continua com seus próprios dados salvos.
 
 ### Modo editor
 
-Ao escolher **Modo editor** em Configurações, o topo do gerador serve **apenas
-para carregar a imagem** que será editada. Todo o resto acontece na mesma
-pipeline do modo avançado, abaixo:
+Ao escolher **Modo editor** na página inicial (ou em Configurações), o topo do
+gerador serve **apenas para carregar a imagem** que será editada. Todo o resto
+acontece na mesma pipeline do modo avançado, abaixo:
 
 - **Imagem para editar:** envie qualquer imagem (frame, sprite ou arte) por
   arrastar/soltar ou clique. Ela vira o **spritesheet atual**, com a grade
@@ -534,21 +553,29 @@ Nada de chave, configuração ou imagem é gravado no servidor. O que fica salvo
 apenas no navegador em uso:
 
 - **`localStorage`** — chave de API por provedor e modelo preferido
-  (`spritetransfer:api-config`), configurações e textos da sessão
-  (`spritetransfer:workspace`), preferências da interface
-  (`spritetransfer:settings`), última página/modo usado
-  (`spritetransfer:page`) e histórico de logs
-  (`spritetransfer:usage-history`, últimas 100 requisições, sem imagens).
+  (`spritetransfer:api-config`), configurações, textos e prompts **por modo**
+  (`spritetransfer:workspace`, em `modes.simple`, `modes.advanced` e
+  `modes.editor`), preferências da interface (`spritetransfer:settings`), última
+  página/modo usado (`spritetransfer:page`, só com a sessão ligada) e histórico
+  de logs (`spritetransfer:usage-history`, últimas 100 requisições, sem imagens).
 - **IndexedDB** (`spritetransfer-local`) — imagens de referência de pose, estilo
-  e aparência, o último spritesheet gerado, e a imagem/resultado do modo editor,
-  guardadas como Blob.
+  e aparência, o último spritesheet gerado de cada modo e a imagem carregada no
+  editor, guardadas como Blob com prefixo do modo (`simple:pose`,
+  `advanced:generated`, `editor:editorSource` etc.).
+
+Cada modo guarda **seus próprios textos, prompts, grade e imagens**: o que está
+no avançado não aparece no básico nem no editor (e vice-versa). **Limpar dados
+salvos** apaga os dados de todos os modos de uma vez e volta para a página
+inicial; os logs continuam intactos.
 
 Ao abrir o site, a sessão anterior é restaurada automaticamente (configurações e
-imagens), desde que **Salvar e restaurar a sessão** esteja ligado em
-Configurações. O escopo é a origem + navegador + perfil: **não** aparece em outro
-dispositivo ou navegador, não é sincronizado e some ao limpar os dados do site.
-Para apagar só o que o app salvou, use **Configurações → Limpar dados salvos**.
-Desmarcar “Salvar chave neste navegador” mantém a chave só na memória da aba.
+imagens do modo lembrado), desde que **Salvar e restaurar a sessão** esteja
+ligado em Configurações. Com a sessão desligada, nem a página é lembrada: o app
+sempre abre na escolha de modo. O escopo é a origem + navegador + perfil: **não**
+aparece em outro dispositivo ou navegador, não é sincronizado e some ao limpar
+os dados do site. Para apagar só o que o app salvou, use **Configurações →
+Limpar dados salvos**. Desmarcar “Salvar chave neste navegador” mantém a chave
+só na memória da aba.
 
 Os frames e as referências são normalizados para Data URLs antes de ir ao
 backend, e o cliente bloqueia o envio quando o Base64 passa do limite da Vercel.
@@ -604,8 +631,9 @@ recorte, alinhamento, compilação, GIF e erros).
 
 ## 📊 Métricas: tempo, custo e qualidade
 
-A página **Logs** (botão **Atividade** no cabeçalho) mostra, para cada chamada à IA, o tempo, o custo e a
-**qualidade** do resultado, além da média acumulada. A qualidade é calculada
+A página **Logs** (botão **Atividade** no cabeçalho) mostra, para cada chamada à
+IA, o tempo, o custo e a **qualidade** do resultado. O painel de **Métricas**
+mostra os totais da sessão e a qualidade média. A qualidade é calculada
 em `src/utils/qualityMetrics.js`, **no navegador e sem chamar a IA** (avaliar
 não pode gerar custo nem tempo extra). A nota vai de 0 a 100 e mede a
 promessa central da ferramenta: transferir a pose da referência para um
